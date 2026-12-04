@@ -36,7 +36,7 @@ canvas{display:block}
 .card:hover{background:rgba(255,255,255,.09)}
 .card.sel{background:linear-gradient(90deg,rgba(255,45,117,.32),rgba(255,45,117,.06));border-left-color:#ff2d75}
 .card h3{font-size:16px;font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:.5px}
-.card .d{color:#9aa3b2;font-size:12px;margin-top:2px}
+.card .d{color:#9aa3b2;font-size:12px;margin-top:2px;padding-right:78px}
 .card .pi{position:absolute;right:26px;top:50%;transform:translateY(-50%);display:flex;font-weight:900;font-size:13px;border-radius:3px;overflow:hidden}
 .card .pi i{font-style:normal;padding:3px 7px;color:#000}
 .card .pi b{padding:3px 7px;background:#0b0e14;color:#fff;border:1px solid rgba(255,255,255,.2);border-left:0}
@@ -51,6 +51,10 @@ canvas{display:block}
 .specs div{background:rgba(255,255,255,.05);padding:7px 9px;border-radius:4px;font-size:11px;color:#8a93a3;text-transform:uppercase;font-weight:700}
 .specs b{display:block;color:#fff;font-size:14px;text-transform:none}
 .grec{margin-top:10px;font-size:12px;color:#ffcf4a}
+.defis{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:3px 14px}
+.defis .dh{grid-column:1/-1;font-size:11px;font-weight:900;letter-spacing:2px;color:#8a93a3}.defis .dh span{color:#ffcf4a;margin-left:6px}
+.df{display:grid;grid-template-columns:38px 1fr auto;font-size:11px;align-items:center;gap:4px;color:#c8ced8}
+.df b{color:#ffcf4a;font-size:11px;letter-spacing:-1px}.df i{font-style:normal;color:rgba(255,255,255,.18)}.df em{font-style:normal;color:#8a93a3;font-size:10px}
 #paint{position:absolute;left:34px;bottom:96px;display:flex;gap:8px;align-items:center;color:#9aa3b2;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
 #gbtns{position:absolute;left:34px;bottom:30px;display:flex;gap:12px}
 .gb{padding:13px 34px;border:0;font-weight:900;font-style:italic;font-size:17px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);transition:.15s;font-family:inherit}
@@ -124,7 +128,24 @@ const torqueShape=(P,rpm)=>{
 const PAINT = JSON.parse(localStorage.getItem('banc-essai-paint')||'{}');
 const REC = JSON.parse(localStorage.getItem('banc-essai-rec')||'{}');
 const saveRec=()=>localStorage.setItem('banc-essai-rec',JSON.stringify(REC));
+const DEFIS_S=JSON.parse(localStorage.getItem('banc-essai-defis')||'{}');
+const DREF={acc:{citadine:8.15,berline:5.15,suv:6.62,super:3.92},brk:{citadine:40,berline:36.6,suv:42,super:33}};
+const DEFIS=[
+ {k:'acc',n:'0-100 km/h',low:true,t:id=>{const r=DREF.acc[id];return [r*1.25,r*1.08,r];},f:v=>v.toFixed(2)+' s'},
+ {k:'qm',n:'400 m départ arrêté',low:true,t:id=>{const r=DREF.acc[id]*1.55+5.6;return [r*1.15,r*1.05,r];},f:v=>v.toFixed(2)+' s'},
+ {k:'brk',n:'Freinage 100-0',low:true,t:id=>{const r=DREF.brk[id];return [r*1.2,r*1.07,r];},f:v=>v.toFixed(1)+' m'},
+ {k:'bat',n:'Bataille',low:false,t:()=>[60,80,95],f:v=>v+'/100'},
+ {k:'cre',n:'Créneau',low:false,t:()=>[60,80,95],f:v=>v+'/100'},
+ {k:'sl',n:'Slalom',low:true,t:id=>{const r=DREF.acc[id]*0.9+13;return [r*1.3,r*1.12,r];},f:v=>v.toFixed(2)+' s'},
+ {k:'lap',n:'Tour de circuit',low:true,t:id=>{const r=DREF.acc[id]*3+62;return [r*1.25,r*1.1,r];},f:v=>fmtT(v)},
+ {k:'crash',n:'Crash test',low:false,t:()=>[30,60,100],f:v=>Math.round(v)+' km/h'},
+];
+function defiTier(d,id,v){if(v==null)return 0;const t=d.t(id);let n=0;for(const x of t){if(d.low?v<=x:v>=x)n++;}return n;}
+function defiStars(id){let n=0;for(const d of DEFIS)n+=(DEFIS_S[id]||{})[d.k]||0;return n;}
+function defiCheck(id,key,val){const d=DEFIS.find(d=>d.k===key); if(!d)return; const n=defiTier(d,id,val); DEFIS_S[id]=DEFIS_S[id]||{}; const o=DEFIS_S[id][key]||0;
+ if(n>o){DEFIS_S[id][key]=n;localStorage.setItem('banc-essai-defis',JSON.stringify(DEFIS_S)); setTimeout(()=>toast('★'.repeat(n)+'☆'.repeat(3-n)+'  DÉFI '+['','BRONZE','ARGENT','OR'][n],d.n+' — '+d.f(val)+(n<3?' · prochain palier : '+d.f(d.t(id)[n]):' · défi terminé !')+' · total '+defiStars(id)+'/'+DEFIS.length*3+' ★',3500),2700); if(typeof sfx!=='undefined'&&sfx.tick)try{sfx.tick();}catch(e){}}}
 function rec(id,key,val,lowerBetter=true){
+ defiCheck(id,key,val);
  REC[id]=REC[id]||{}; const o=REC[id][key];
  if(o===undefined||(lowerBetter?val<o:val>o)){REC[id][key]=val;saveRec();return true;} return false;
 }
@@ -1319,6 +1340,7 @@ function updatePanel(dt){
 const teleHist=[]; let teleAcc=0;
 let rearD=9,frontD=9,beepT=0;
 let minimapBg=null, minimapHi=null; const RADK=4;
+const ZONEIC=[[0,30,'A','#ff2d75'],[50,220,'S','#ff8a1f'],[-95,105,'P','#3a8bff'],[TRK[0].x,TRK[0].y,'C','#ff2d45']];
 function buildMinimap(){
  const c=document.createElement('canvas'); c.width=220; c.height=260; const g=c.getContext('2d');
  const mm=MM(); g.fillStyle='rgba(30,60,30,.85)'; g.fillRect(0,0,220,260);
@@ -1415,6 +1437,8 @@ function drawHUD(dt){
   hc.save(); hc.beginPath(); hc.arc(rx,ry,RR,0,Math.PI*2); hc.clip();
   const toR=(x,z)=>{const dx=x-S.x,dz=z-S.z; const c=Math.cos(S.th),s2=Math.sin(S.th); const f=dx*Math.sin(S.th)+dz*Math.cos(S.th), l=dx*Math.cos(S.th)-dz*Math.sin(S.th); return [rx-l*zoom, ry+RR*0.25-f*zoom];};
   try{for(const ai of (window.__AIS||[])){const [qx,qy]=toR(ai.x,ai.z); hc.fillStyle='#ffcf4a'; hc.beginPath(); hc.arc(qx,qy,3.2,0,Math.PI*2); hc.fill();}}catch(e){}
+  for(const [ix,iz,ic,col] of ZONEIC){const [qx,qy]=toR(ix,iz); const dd=Math.hypot(qx-rx,qy-ry); let ex=qx,ey=qy; if(dd>RR-12){ex=rx+(qx-rx)/dd*(RR-12);ey=ry+(qy-ry)/dd*(RR-12);}
+   hc.fillStyle=col; hc.beginPath(); hc.arc(ex,ey,9,0,Math.PI*2); hc.fill(); hc.strokeStyle='#fff'; hc.lineWidth=1.5; hc.stroke(); hc.fillStyle='#fff'; hc.font='800 10px Segoe UI'; hc.textAlign='center'; hc.textBaseline='middle'; hc.fillText(ic,ex,ey+0.5);}
   hc.restore();
   // dégradé de bord + anneau
   const vg=hc.createRadialGradient(rx,ry,RR*0.6,rx,ry,RR); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)'); hc.fillStyle=vg; hc.beginPath(); hc.arc(rx,ry,RR,0,Math.PI*2); hc.fill();
@@ -1769,7 +1793,7 @@ function renderMenu(){
  carsEl.innerHTML='';
  for(const c of CARS){
   const d=document.createElement('div'); d.className='card'+(c===gSel?' sel':''); const [cl,cc,pi]=piOf(c);
-  d.innerHTML=`<h3>${c.name}</h3><div class="d">${c.desc}</div><div class="pi"><i style="background:${cc}">${cl}</i><b>${pi}</b></div>`;
+  d.innerHTML=`<h3>${c.name}</h3><div class="d">${c.desc} · <span style="color:#ffcf4a">★ ${defiStars(c.id)}/${DEFIS.length*3}</span></div><div class="pi"><i style="background:${cc}">${cl}</i><b>${pi}</b></div>`;
   d.onclick=()=>selectCar(c); d.ondblclick=()=>chooseCar(c); carsEl.appendChild(d);
  }
  const c=gSel, l=statLvl(c), R=REC[c.id]||{}, {hp}=carStats(c), [cl,cc,pi]=piOf(c);
@@ -1779,7 +1803,8 @@ function renderMenu(){
  ${bar('Vitesse',l.vit)}${bar('Accélération',l.acc)}${bar('Freinage',l.frein)}${bar('Maniabilité',l.mani)}${bar('Départ',l.lanc)}
  <div class="specs"><div>Puissance<b>${hp} ch</b></div><div>Couple<b>${c.peakT} Nm</b></div><div>Masse<b>${c.m} kg</b></div>
  <div>Transmission<b>${c.drive==='FWD'?'Traction':c.drive==='RWD'?'Propulsion':'Intégrale'}</b></div><div>Boîte<b>${c.gears.length} rapports</b></div><div>V. max<b>${c.limit} km/h</b></div></div>
- <div class="grec">${R.acc?'🏆 0-100 : '+R.acc.toFixed(2)+' s':'Aucun essai enregistré'}${R.brk?' · 100-0 : '+R.brk.toFixed(1)+' m':''}${R.lap?' · tour '+fmtT(R.lap):''}</div>`;
+ <div class="grec">${R.acc?'🏆 0-100 : '+R.acc.toFixed(2)+' s':'Aucun essai enregistré'}${R.brk?' · 100-0 : '+R.brk.toFixed(1)+' m':''}${R.lap?' · tour '+fmtT(R.lap):''}</div>
+ <div class="defis"><div class="dh">DÉFIS <span>★ ${defiStars(c.id)}/${DEFIS.length*3}</span></div>${DEFIS.map(d=>{const n=(DEFIS_S[c.id]||{})[d.k]||0;const nx=n<3?d.f(d.t(c.id)[n]):'terminé';return `<div class="df"><b>${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></b><span>${d.n}</span><em>${n<3?(d.low?'≤ ':'≥ ')+nx:'✓'}</em></div>`;}).join('')}</div>`;
  resumeBtn.style.display=started&&curDriven===c?'inline-block':'none';
  renderPaint();
 }
@@ -1847,7 +1872,7 @@ function frame(now){
  backQuad.visible=showBack; mirQuad.visible=showMir&&S.cam!==2;
  if(backQuad.visible||mirQuad.visible){ renderer.clearDepth(); renderer.render(ovScene,ovCam); }
  if(!menuOpen){drawHUD(dt);updatePanel(dt);} else hc.clearRect(0,0,hud.width,hud.height);
- panelEl.style.display=menuOpen?'none':'block';
+ panelEl.style.display=(menuOpen||S.cam===2)?'none':'block';
 }
 requestAnimationFrame(frame);
 window.__S=S; window.__T=T; window.__AIS=AIS; window.__UI=UI; window.__dbg={camera,car,get parts(){return parts;},get P(){return P;}};
